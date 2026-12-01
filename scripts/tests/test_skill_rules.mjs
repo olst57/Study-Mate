@@ -700,6 +700,10 @@ const RULES = {
     ['写前自检排在写盘之前（对着清单过一遍）', '**写前自检**'],
     ['落盘后只看校验器点出的具体行、按行修、不动别处', '只看它点出来的**具体行**，按行修，**别动别处**'],
     ['大改例外：允许再整份写一次，但要作为一次明确的新交付', '作为一次**明确的新交付**'],
+    // #10：写前自检补三项——开篇不重名、正文不代劳练习、散文与列表项切短。
+    ['写前自检：开篇不重名（路线前不再写与课名同名的 ##）', '与课名（`title`）同名的 `##` 标题'],
+    ['写前自检：正文不写静态填空与复述套话', '理解检验与动手巩固只走'],
+    ['写前自检：超 3 行散文与夹带长括号句的列表项要切短', '列表项里夹带长括号解释的'],
   ],
   'lesson-design': [
     ['管内核不管版式', '不管版式'],
@@ -794,6 +798,11 @@ const RULES = {
     ['支线故事与一句自嘲不算铺垫', '一句自嘲不算本条要删的铺垫'],
     ['非重点节点不必每个概念都配故事', '非重点节点一个轻钩子带过'],
     ['点名人的轶事先交代他是谁', '点名人的轶事先交代他是谁'],
+    // #10：正文不代劳练习——静态 `____` 填空与「说一遍／轮到你」的复述套话都撤走，
+    // 检验与练习统一交给 `::: practice` 与 `::: quiz`；开篇路线前也不再重复渲染课名。
+    ['正文不手写静态 `____` 空白填空（检验与练习只走两个块）', '不手写静态 `____` 空白填空'],
+    ['不写「说一遍／轮到你」这类复述套话（与两个块重叠）', '这类复述套话'],
+    ['开篇路线前不写与课名同名的 ## 标题', '与课名同名的 `##` 标题'],
   ],
 };
 
@@ -1015,6 +1024,40 @@ test('learning-coach：写内容是「写前自检 → 整份写出 → 落盘�
     '校验器那一步排在写盘之后，且要求只看具体行、按行修');
   assert.ok(steps.slice(marks.落盘后对账).includes('`studymate_validate_lesson`'),
     '落盘后那一步要点名校验器');
+});
+
+/* ── #10：正文别代劳练习，开篇别重名 ─────────────────────────────────────
+   `::: practice` / `::: quiz` 是页内唯一有反馈的两个入口；正文里再手写静态 `____` 填空或
+   「说一遍／轮到你」的复述套话，同一知识点就被过四五遍，静态空格还卡在正文与可交互块之间
+   制造无效停顿。开篇同理：渲染器已经把 `title` 渲成主标题与目标卡，正文再写一个同名的
+   `##` 只会挤掉首屏，还会干扰「2-4 个 `##` 小节」的计数。
+   这里断的是「连着替代块一起说清楚」——只写「别加填空」而不给替代，模型会自己发明一种；
+   所以判据要求两处正文都把 `::: practice` 与 `::: quiz` 一起点名。 */
+test('#10：检验与练习只走两个块，开篇路线不重复课名', () => {
+  const namesBothBlocks = line => line.includes('`::: practice`') && line.includes('`::: quiz`');
+
+  const designRow = SKILL_TEXT.get('lesson-design').split('\n').find(line => line.includes('`____`'));
+  assert.ok(designRow, 'lesson-design 的块表里要有一条讲静态填空的规矩');
+  assert.ok(namesBothBlocks(designRow), '那条规矩必须点名检验与练习走 `::: practice` 与 `::: quiz`');
+  assert.ok(designRow.includes('说一遍') && designRow.includes('轮到你'),
+    '「说一遍／轮到你」两类复述套话都要点名，只说一类等于给另一类留了口子');
+  // 机制自检（合成数据）：把块名从那一行拿掉，判据必须报出来。
+  assert.ok(!namesBothBlocks(designRow.replace('`::: quiz`', '页内题')));
+
+  const coachRule = SKILL_TEXT.get('learning-coach').split('\n').find(line => line.includes('`____`'));
+  assert.ok(coachRule, 'learning-coach 的写前自检里要有一条讲静态填空的规矩');
+  assert.ok(namesBothBlocks(coachRule), '写前自检那条也要把两个块名一起给出来（别只写「不要填空」）');
+
+  // 开篇：骨架第 1 条要同时写清「路线直接接 front matter」与「不写与课名同名的 `##` 标题」。
+  const skeleton = SKILL_TEXT.get('lesson-design').split('### 课件骨架')[1].split('\n## ')[0];
+  const lines = skeleton.split('\n');
+  const start = lines.findIndex(line => /^1\. /.test(line));
+  const end = lines.findIndex((line, index) => index > start && /^2\. /.test(line));
+  assert.ok(start >= 0 && end > start, '骨架第 1 条（开头路线）要还在，这一条按它取段');
+  const routeRule = lines.slice(start, end).join('\n');
+  assert.ok(routeRule.includes('front matter'), '开头路线那条要写明它直接接在 front matter 之后');
+  assert.ok(routeRule.includes('与课名同名的 `##` 标题'),
+    '开头路线那条要写明：前面不再写与课名同名的 `##` 标题');
 });
 
 /* ── 探索协议：参考文件与七个入口 ──────────────────────────────────────── */
